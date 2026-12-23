@@ -26,6 +26,9 @@ class TvDatafeedLive(tvDatafeed.TvDatafeed):
         TradingView username (default None)
     password : str, optional
         TradingView password (default None)
+    auth_token : str, optional
+        token of your own signed in TradingView session, used instead
+        of username and password (default None)
     
     Methods
     -------
@@ -175,8 +178,8 @@ class TvDatafeedLive(tvDatafeed.TvDatafeed):
             
             return False
     
-    def __init__(self, username=None, password=None):
-        super().__init__(username, password)
+    def __init__(self, username=None, password=None, auth_token=None):
+        super().__init__(username, password, auth_token)
         
         self._lock=threading.Lock()
         self._main_thread = None  

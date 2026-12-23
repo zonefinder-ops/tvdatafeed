@@ -1,3 +1,4 @@
+import base64
 import datetime
 import enum
 import json
@@ -5,6 +6,7 @@ import logging
 import random
 import re
 import string
+import time
 import pandas as pd
 from websocket import create_connection
 import requests
@@ -40,17 +42,22 @@ class TvDatafeed:
         self,
         username: str = None,
         password: str = None,
+        auth_token: str = None,
     ) -> None:
         """Create TvDatafeed object
 
         Args:
             username (str, optional): tradingview username. Defaults to None.
             password (str, optional): tradingview password. Defaults to None.
+            auth_token (str, optional): token of your own signed in tradingview session, used instead of username and password. Defaults to None.
         """
 
         self.ws_debug = False
 
-        self.token = self.__auth(username, password)
+        if auth_token is not None:
+            self.token = self.__check_token(auth_token)
+        else:
+            self.token = self.__auth(username, password)
 
         if self.token is None:
             self.token = "unauthorized_user_token"
@@ -71,13 +78,63 @@ class TvDatafeed:
             data = {"username": username,
                     "password": password,
                     "remember": "on"}
+            token = None
             try:
                 response = requests.post(
-                    url=self.__sign_in_url, data=data, headers=self.__signin_headers)
-                token = response.json()['user']['auth_token']
-            except Exception as e:
-                logger.error('error while signin')
+                    url=self.__sign_in_url, data=data, headers=self.__signin_headers, timeout=30)
+            except requests.RequestException as e:
+                logger.error("signin failed: could not reach TradingView (%s)", type(e).__name__)
+                return None
+
+            try:
+                result = response.json()
+            except ValueError:
+                result = None
+
+            if not isinstance(result, dict):
+                logger.error("signin failed: unexpected reply from TradingView (HTTP %s)", response.status_code)
+                return None
+
+            user = result.get("user")
+            if isinstance(user, dict):
+                token = user.get("auth_token")
+
+            if not token:
+                logger.error(self.__signin_error(result, response.status_code))
                 token = None
+
+        return token
+
+    @staticmethod
+    def __signin_error(result, status):
+        # turn the reply of a refused signin into a readable reason
+        code = str(result.get("code") or "")
+        reason = str(result.get("error") or result.get("detail") or "no reason given")
+        message = f"signin failed: {reason} (code: {code or 'none'}, HTTP {status})"
+
+        if "captcha" in code.lower() or "captcha" in reason.lower():
+            message += ". TradingView wants a CAPTCHA, which a script cannot answer. Sign in with your browser and use TvDatafeed(auth_token=...), see README"
+        elif "2fa" in code.lower() or "two_factor" in result or "two_factor_types" in result:
+            message += ". Your account uses two-factor signin. Sign in with your browser and use TvDatafeed(auth_token=...), see README"
+
+        return message
+
+    @staticmethod
+    def __check_token(auth_token):
+        # tidy a token copied from the browser and refuse it if it has expired
+        token = auth_token.strip().strip("'\"")
+        if not token:
+            raise ValueError("auth_token is empty")
+
+        try:
+            payload = token.split(".")[1]
+            payload += "=" * (-len(payload) % 4)
+            expires = float(json.loads(base64.urlsafe_b64decode(payload))["exp"])
+        except (IndexError, KeyError, TypeError, ValueError):
+            return token  # expiry is not readable, let TradingView decide
+
+        if expires <= time.time():
+            raise ValueError("auth_token has expired, copy a new one from your browser")
 
         return token
 
