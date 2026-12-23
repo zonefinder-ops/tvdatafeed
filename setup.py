@@ -5,7 +5,7 @@ with open("README.md", "r", encoding="utf-8") as fh:
 
 setup(
     name="tvdatafeed",
-    version="2.1.0",
+    version="2.1.1",
     packages=["tvDatafeed"],
     url="https://github.com/zonefinder-ops/tvdatafeed/",
     project_urls={

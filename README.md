@@ -1,10 +1,10 @@
 # **ABOUT THIS COPY**
 
-This is an independent, frozen copy of `tvdatafeed` 2.1.0, kept so that it stays available if other copies are deleted.
+This is an independent, copy of `tvdatafeed` (based on 2.1.0), kept so that it stays available if other copies are deleted.
 
 - Original author: StreamAlpha (Anoop Jangra). Live data feature: rongardF.
 - Source commit: `e6f6aaa7de439ac6e454d9b26d2760ded8dc4923` of `rongardF/tvdatafeed` (that repository is no longer available).
-- The code in `tvDatafeed/` is unchanged. Only this README and `setup.py` were edited.
+- Changes since that commit: 2.1.1 shows why signin failed and adds the `auth_token` option.
 - License: MIT, see `LICENSE`.
 
 ---
@@ -67,6 +67,18 @@ tv = TvDatafeed()
 ```
 
 when using without login, following warning will be shown `you are using nologin method, data you access may be limited`
+
+### If signin fails
+
+The log shows the reason TradingView gave, for example a wrong password, a CAPTCHA or two-factor signin.
+
+A script cannot answer a CAPTCHA or two-factor request. In that case sign in on tradingview.com with your browser, open the browser console there (F12), run `user.auth_token` and copy the value. Then
+
+```python
+tv = TvDatafeed(auth_token='...')
+```
+
+The token gives access to your account, so treat it like a password and never save it in a notebook you share. It expires, so copy a new one when you are told it has expired.
 
 ---
 
